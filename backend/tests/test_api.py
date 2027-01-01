@@ -237,3 +237,25 @@ def test_five_external_integrations():
         )
 
 
+def test_oauth_endpoints():
+    # Providers status endpoint
+    p = client.get("/api/v1/auth/oauth/providers")
+    assert p.status_code == 200
+    assert "google" in p.json() and "github" in p.json()
+
+    # Unconfigured OAuth login must return 503 (never fake success)
+    g = client.get("/api/v1/auth/oauth/google/login", follow_redirects=False)
+    assert g.status_code in (302, 503)
+    gh = client.get("/api/v1/auth/oauth/github/login", follow_redirects=False)
+    assert gh.status_code in (302, 503)
+
+    # Invalid CSRF state on callback must redirect with oauth_error=invalid_state
+    cb = client.get(
+        "/api/v1/auth/oauth/google/callback?code=fake&state=badstate",
+        follow_redirects=False,
+    )
+    assert cb.status_code == 302
+    assert "oauth_error=invalid_state" in cb.headers.get("location", "")
+
+
+

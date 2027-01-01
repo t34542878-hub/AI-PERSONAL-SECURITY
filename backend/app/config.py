@@ -24,6 +24,8 @@ class Settings:
     UPLOAD_DIR: Path = Path(os.getenv("UPLOAD_DIR", str(BASE_DIR / "storage" / "uploads")))
     MAX_UPLOAD_MB: int = int(os.getenv("MAX_UPLOAD_MB", "10"))
     SESSION_EXPIRE_DAYS: int = int(os.getenv("SESSION_EXPIRE_DAYS", "7"))
+    APP_PUBLIC_URL: str = os.getenv("APP_PUBLIC_URL", "http://localhost:3000").rstrip("/")
+    OAUTH_REDIRECT_BASE: str = os.getenv("OAUTH_REDIRECT_BASE", "").rstrip("/")
 
     # AI Intelligence APIs (Server-side only)
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")

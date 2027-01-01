@@ -19,6 +19,7 @@ from .routers import (
     intent_shield,
     memory,
     network_security,
+    oauth,
     scanner,
     system,
 )
@@ -52,6 +53,7 @@ async def security_headers(request: Request, call_next):
 API_PREFIX = "/api/v1"
 app.include_router(system.router, prefix=API_PREFIX)
 app.include_router(auth.router, prefix=API_PREFIX)
+app.include_router(oauth.router, prefix=API_PREFIX)
 app.include_router(ai.router, prefix=API_PREFIX)
 app.include_router(scanner.router, prefix=API_PREFIX)
 app.include_router(intent_shield.router, prefix=API_PREFIX)

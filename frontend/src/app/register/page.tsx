@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Shield } from "lucide-react";
-import { apiFetch, setToken } from "@/lib/api";
+import { API_BASE, apiFetch, setToken } from "@/lib/api";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -14,6 +14,21 @@ export default function RegisterPage() {
   const [language, setLanguage] = useState("ta");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [oauth, setOauth] = useState<{ google: boolean; github: boolean }>({
+    google: false,
+    github: false,
+  });
+
+  useEffect(() => {
+    apiFetch("/auth/oauth/providers")
+      .then((res) => {
+        setOauth({
+          google: Boolean(res?.google?.configured),
+          github: Boolean(res?.github?.configured),
+        });
+      })
+      .catch(() => {});
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,7 +39,7 @@ export default function RegisterPage() {
         method: "POST",
         body: JSON.stringify({
           full_name: fullName,
-          email,
+          email: email.trim().toLowerCase(),
           password,
           preferred_language: language,
         }),
@@ -38,8 +53,18 @@ export default function RegisterPage() {
     }
   };
 
+  const startOAuth = (provider: "google" | "github") => {
+    if (!oauth[provider]) {
+      setError(
+        `${provider === "google" ? "Google" : "GitHub"} OAuth is not configured on the server yet.`
+      );
+      return;
+    }
+    window.location.href = `${API_BASE}/auth/oauth/${provider}/login`;
+  };
+
   return (
-    <div className="min-h-screen neural-grid flex items-center justify-center px-4">
+    <div className="min-h-screen neural-grid flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-md glass-panel rounded-3xl p-8">
         <Link href="/" className="flex items-center gap-2 font-bold tracking-wider mb-6">
           <Shield className="w-6 h-6 text-cyan-electric" />
@@ -52,6 +77,36 @@ export default function RegisterPage() {
             {error}
           </div>
         )}
+
+        <div className="space-y-2.5 mb-5">
+          <button
+            type="button"
+            onClick={() => startOAuth("google")}
+            className="w-full py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-sm font-medium flex items-center justify-between transition"
+          >
+            <span>Continue with Google</span>
+            <span className="text-[11px] opacity-60">
+              {oauth.google ? "Ready" : "Not configured"}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => startOAuth("github")}
+            className="w-full py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-sm font-medium flex items-center justify-between transition"
+          >
+            <span>Continue with GitHub</span>
+            <span className="text-[11px] opacity-60">
+              {oauth.github ? "Ready" : "Not configured"}
+            </span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-3 my-4 text-xs opacity-50">
+          <div className="h-px flex-1 bg-white/15" />
+          <span>or create with email</span>
+          <div className="h-px flex-1 bg-white/15" />
+        </div>
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-medium opacity-80 mb-1">Full Name</label>
@@ -69,6 +124,7 @@ export default function RegisterPage() {
             <input
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl bg-black/20 border border-white/15 focus:border-cyan-electric outline-none text-sm"
@@ -80,6 +136,7 @@ export default function RegisterPage() {
               type="password"
               required
               minLength={8}
+              autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl bg-black/20 border border-white/15 focus:border-cyan-electric outline-none text-sm"
