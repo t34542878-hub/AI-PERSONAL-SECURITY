@@ -165,3 +165,107 @@ class SafeBrowsingService:
                 return {"provider": cls.provider_id, "status": "Connected", "conclusive": True, "matches": matches, "error": None}
         except Exception as exc:
             return {"provider": cls.provider_id, "status": "Service Unavailable", "conclusive": False, "matches": None, "error": str(exc)}
+
+
+class GroqService:
+    provider_id = "groq"
+    env_var = "GROQ_API_KEY"
+    endpoint = "https://api.groq.com/openai/v1/chat/completions"
+
+    @classmethod
+    def _is_configured(cls) -> bool:
+        return bool((settings.GROQ_API_KEY or "").strip())
+
+    @classmethod
+    def status(cls) -> Dict:
+        if not cls._is_configured():
+            return {
+                "provider": cls.provider_id,
+                "name": "Groq API",
+                "env_var": cls.env_var,
+                "status": "Not configured",
+                "configured": False,
+            }
+        return {
+            "provider": cls.provider_id,
+            "name": "Groq API",
+            "env_var": cls.env_var,
+            "status": "Configured",
+            "configured": True,
+        }
+
+    @classmethod
+    async def generate(
+        cls,
+        prompt: str,
+        model: str = "llama-3.3-70b-versatile",
+        max_retries: int = 2,
+    ) -> Dict:
+        key = (settings.GROQ_API_KEY or "").strip()
+        if not key:
+            return {
+                "provider": cls.provider_id,
+                "status": "Not configured",
+                "reply": None,
+                "error": "GROQ_API_KEY is not configured.",
+            }
+
+        last_error = "Connection failed"
+        for attempt in range(max_retries + 1):
+            try:
+                async with httpx.AsyncClient(timeout=20.0) as client:
+                    r = await client.post(
+                        cls.endpoint,
+                        headers={"Authorization": f"Bearer {key}"},
+                        json={
+                            "model": model,
+                            "messages": [{"role": "user", "content": prompt}],
+                        },
+                    )
+                if r.status_code == 200:
+                    text = r.json()["choices"][0]["message"]["content"]
+                    return {
+                        "provider": cls.provider_id,
+                        "status": "Connected",
+                        "reply": text,
+                        "error": None,
+                    }
+                if r.status_code in (401, 403):
+                    return {
+                        "provider": cls.provider_id,
+                        "status": "Connection failed",
+                        "reply": None,
+                        "error": f"Authentication failed (HTTP {r.status_code}).",
+                    }
+                if r.status_code == 429 or r.status_code >= 500:
+                    last_error = f"HTTP {r.status_code}"
+                    if attempt < max_retries:
+                        continue
+                    return {
+                        "provider": cls.provider_id,
+                        "status": "Connection failed",
+                        "reply": None,
+                        "error": last_error,
+                    }
+                return {
+                    "provider": cls.provider_id,
+                    "status": "Connection failed",
+                    "reply": None,
+                    "error": f"HTTP {r.status_code}",
+                }
+            except httpx.TimeoutException:
+                last_error = "Request timed out."
+                if attempt < max_retries:
+                    continue
+            except Exception as exc:
+                last_error = str(exc)
+                if attempt < max_retries:
+                    continue
+
+        return {
+            "provider": cls.provider_id,
+            "status": "Connection failed",
+            "reply": None,
+            "error": last_error,
+        }
+

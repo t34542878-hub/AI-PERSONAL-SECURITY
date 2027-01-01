@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from ..services.external_providers import (
     ClaudeService,
     GeminiService,
+    GroqService,
     OpenAIService,
     SafeBrowsingService,
     VirusTotalService,
@@ -34,6 +35,7 @@ def integrations_status():
             GeminiService.status(),
             OpenAIService.status(),
             ClaudeService.status(),
+            GroqService.status(),
             VirusTotalService.status(),
             SafeBrowsingService.status(),
         ]
@@ -53,6 +55,11 @@ async def ai_openai(payload: PromptRequest):
 @router.post("/ai/claude")
 async def ai_claude(payload: PromptRequest):
     return await ClaudeService.generate(payload.prompt, payload.model or "claude-3-5-sonnet-latest")
+
+
+@router.post("/ai/groq")
+async def ai_groq(payload: PromptRequest):
+    return await GroqService.generate(payload.prompt, payload.model or "llama-3.3-70b-versatile")
 
 
 @router.post("/security/virustotal")
