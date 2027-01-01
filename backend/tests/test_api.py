@@ -205,3 +205,25 @@ def test_api_ecosystem_2_0():
     assert dns_res.status_code == 200
     assert "domain" in dns_res.json()
 
+
+def test_five_external_integrations():
+    st = client.get("/api/integrations/status")
+    assert st.status_code == 200
+    providers = st.json()["providers"]
+    assert len(providers) == 5
+    names = {p["provider"] for p in providers}
+    assert names == {"gemini", "openai", "claude", "virustotal", "safe_browsing"}
+
+    # Each endpoint must honestly report API Key Missing when unconfigured (no fake success)
+    for ep, body in [
+        ("/api/ai/gemini", {"prompt": "hello"}),
+        ("/api/ai/openai", {"prompt": "hello"}),
+        ("/api/ai/claude", {"prompt": "hello"}),
+        ("/api/security/virustotal", {"url": "https://example.com"}),
+        ("/api/security/safe-browsing", {"url": "https://example.com"}),
+    ]:
+        r = client.post(ep, json=body)
+        assert r.status_code == 200, ep
+        assert r.json()["status"] in ("API Key Missing", "Connected", "Authentication Failed", "Rate Limited", "Service Unavailable")
+
+

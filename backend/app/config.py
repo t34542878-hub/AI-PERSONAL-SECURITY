@@ -34,7 +34,10 @@ class Settings:
 
     # Cybersecurity & Threat Intelligence APIs
     VIRUSTOTAL_API_KEY: str = os.getenv("VIRUSTOTAL_API_KEY", "")
-    SAFE_BROWSING_API_KEY: str = os.getenv("SAFE_BROWSING_API_KEY", "")
+    SAFE_BROWSING_API_KEY: str = (
+        os.getenv("GOOGLE_SAFE_BROWSING_API_KEY", "")
+        or os.getenv("SAFE_BROWSING_API_KEY", "")
+    )
     ABUSEIPDB_API_KEY: str = os.getenv("ABUSEIPDB_API_KEY", "")
     URLHAUS_AUTH_KEY: str = os.getenv("URLHAUS_AUTH_KEY", "")
     HIBP_API_KEY: str = os.getenv("HIBP_API_KEY", "")

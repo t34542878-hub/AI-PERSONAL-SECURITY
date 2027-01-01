@@ -11,6 +11,7 @@ from .routers import (
     automations,
     connectors,
     files,
+    integrations,
     intent_shield,
     memory,
     network_security,
@@ -57,6 +58,7 @@ app.include_router(automations.router, prefix=API_PREFIX)
 app.include_router(connectors.router, prefix=API_PREFIX)
 app.include_router(api_management.router, prefix=API_PREFIX)
 app.include_router(network_security.router, prefix=API_PREFIX)
+app.include_router(integrations.router)
 
 
 @app.get("/")
