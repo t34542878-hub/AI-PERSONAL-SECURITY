@@ -20,7 +20,11 @@ export default function LoginPage() {
     try {
       const data = await apiFetch("/auth/login", {
         method: "POST",
-        body: JSON.stringify({ email, password, device_name: "Web Browser" }),
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          password,
+          device_name: "Web Browser",
+        }),
       });
       setToken(data.access_token);
       router.push("/dashboard");

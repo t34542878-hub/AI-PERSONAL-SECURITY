@@ -38,14 +38,24 @@ export async function apiFetch<T = any>(
   if (!(options.body instanceof FormData) && !headers["Content-Type"]) {
     headers["Content-Type"] = "application/json";
   }
-  if (token) {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const isAuthEntry =
+    normalizedPath.startsWith("/auth/login") ||
+    normalizedPath.startsWith("/auth/register");
+  if (token && !isAuthEntry) {
     headers["Authorization"] = `Bearer ${token}`;
   }
-  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  const res = await fetch(`${API_BASE}${normalizedPath}`, {
-    ...options,
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${normalizedPath}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new Error(
+      `Cannot reach backend API at ${API_BASE || "this server"}. Make sure the backend server is running.`
+    );
+  }
   if (!res.ok) {
     let detail = `Request failed (${res.status})`;
     try {
