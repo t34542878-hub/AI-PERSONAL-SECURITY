@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Activity,
   Bot,
   Brain,
   CheckCircle2,
   Database,
   FileSearch,
   Home,
+  KeyRound,
   LogOut,
   Plug,
   ScanSearch,
@@ -27,6 +29,8 @@ type Tab =
   | "overview"
   | "chat"
   | "scanner"
+  | "network"
+  | "apimgmt"
   | "intent"
   | "agents"
   | "apps"
@@ -95,8 +99,20 @@ export default function DashboardPage() {
   // Sessions
   const [sessions, setSessions] = useState<any[]>([]);
 
+  // API Management Center & Health
+  const [apiHealth, setApiHealth] = useState<"checking" | "online" | "offline">("checking");
+  const [providers, setProviders] = useState<any[]>([]);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+
+  // Network Security & Threat Intel
+  const [dnsInput, setDnsInput] = useState("");
+  const [dnsResult, setDnsResult] = useState<any>(null);
+  const [ipInput, setIpInput] = useState("");
+  const [ipResult, setIpResult] = useState<any>(null);
+
   const loadAll = async () => {
-    const [me, st, md, sh, ia, ag, ar, cn, mm, fl, au, se] = await Promise.all([
+    const [hl, me, st, md, sh, ia, ag, ar, cn, mm, fl, au, se, pv, al] = await Promise.all([
+      apiFetch("/system/health"),
       apiFetch("/auth/me"),
       apiFetch("/system/status"),
       apiFetch("/ai/models"),
@@ -109,7 +125,10 @@ export default function DashboardPage() {
       apiFetch("/files"),
       apiFetch("/automations"),
       apiFetch("/auth/sessions"),
+      apiFetch("/api-management/providers"),
+      apiFetch("/api-management/audit-logs"),
     ]);
+    setApiHealth(hl?.status === "ok" ? "online" : "offline");
     setUser(me);
     setSysStatus(st);
     setModels(md.models || []);
@@ -122,6 +141,8 @@ export default function DashboardPage() {
     setFiles(fl.files || []);
     setAutomations(au.automations || []);
     setSessions(se || []);
+    setProviders(pv.providers || []);
+    setAuditLogs(al.logs || []);
   };
 
   useEffect(() => {
@@ -290,10 +311,66 @@ export default function DashboardPage() {
     setAutomations((prev) => prev.map((a) => (a.id === id ? res : a)));
   };
 
+  const toggleProvider = async (providerId: string) => {
+    try {
+      const res = await apiFetch(`/api-management/providers/${providerId}/toggle`, { method: "POST" });
+      setProviders((prev) => prev.map((p) => (p.provider_id === providerId ? { ...p, enabled: res.enabled } : p)));
+      const al = await apiFetch("/api-management/audit-logs");
+      setAuditLogs(al.logs || []);
+    } catch (err: any) {
+      setNotice(err.message);
+    }
+  };
+
+  const testProvider = async (providerId: string) => {
+    try {
+      const res = await apiFetch(`/api-management/providers/${providerId}/test`, { method: "POST" });
+      setNotice(`${providerId}: ${res.status} — ${res.message}`);
+      const [pv, al] = await Promise.all([
+        apiFetch("/api-management/providers"),
+        apiFetch("/api-management/audit-logs"),
+      ]);
+      setProviders(pv.providers || []);
+      setAuditLogs(al.logs || []);
+    } catch (err: any) {
+      setNotice(err.message);
+    }
+  };
+
+  const runDnsCheck = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!dnsInput.trim()) return;
+    try {
+      const res = await apiFetch("/network-security/dns-check", {
+        method: "POST",
+        body: JSON.stringify({ domain: dnsInput.trim() }),
+      });
+      setDnsResult(res);
+    } catch (err: any) {
+      setNotice(err.message);
+    }
+  };
+
+  const runIpCheck = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ipInput.trim()) return;
+    try {
+      const res = await apiFetch("/network-security/ip-reputation", {
+        method: "POST",
+        body: JSON.stringify({ ip: ipInput.trim() }),
+      });
+      setIpResult(res);
+    } catch (err: any) {
+      setNotice(err.message);
+    }
+  };
+
   const navItems: { id: Tab; label: string; icon: any }[] = [
     { id: "overview", label: "Command Center", icon: Home },
     { id: "chat", label: "AI Assistant", icon: Brain },
     { id: "scanner", label: "Security Scanner", icon: ScanSearch },
+    { id: "network", label: "Network Security", icon: Activity },
+    { id: "apimgmt", label: "API Management", icon: KeyRound },
     { id: "intent", label: "Intent Shield", icon: ShieldAlert },
     { id: "agents", label: "AI Agents", icon: Bot },
     { id: "apps", label: "Connected Apps", icon: Plug },
@@ -352,6 +429,15 @@ export default function DashboardPage() {
             {navItems.find((n) => n.id === tab)?.label}
           </h1>
           <div className="flex items-center gap-3 text-xs">
+            <span
+              className={`px-2.5 py-0.5 rounded-full border font-medium ${
+                apiHealth === "online"
+                  ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                  : "bg-red-500/15 text-red-300 border-red-500/30"
+              }`}
+            >
+              API: {apiHealth}
+            </span>
             <span className="hidden sm:inline opacity-75">{user.full_name} ({user.preferred_language})</span>
             <button onClick={logout} className="md:hidden text-red-300">Logout</button>
           </div>
@@ -500,6 +586,71 @@ export default function DashboardPage() {
                       {scanResult.recommendations.map((r: string, i: number) => <li key={i}>{r}</li>)}
                     </ul>
                   </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {tab === "network" && (
+            <div className="grid lg:grid-cols-2 gap-6 max-w-5xl">
+              <form onSubmit={runDnsCheck} className="glass-panel rounded-2xl p-5 space-y-3 h-fit">
+                <h2 className="font-bold text-sm">Domain DNS Security Check</h2>
+                <div className="flex gap-2">
+                  <input value={dnsInput} onChange={(e) => setDnsInput(e.target.value)} placeholder="example.com" className="flex-1 px-3 py-2 rounded-xl bg-navy-low border border-white/15 text-sm" />
+                  <button type="submit" className="px-4 py-2 rounded-xl bg-cyan-electric text-obsidian font-bold text-sm">Check</button>
+                </div>
+                {dnsResult && (
+                  <pre className="p-3 rounded-xl bg-black/30 text-xs overflow-x-auto">{JSON.stringify(dnsResult, null, 2)}</pre>
+                )}
+              </form>
+              <form onSubmit={runIpCheck} className="glass-panel rounded-2xl p-5 space-y-3 h-fit">
+                <h2 className="font-bold text-sm">IP Reputation Check (SSRF Guarded)</h2>
+                <div className="flex gap-2">
+                  <input value={ipInput} onChange={(e) => setIpInput(e.target.value)} placeholder="8.8.8.8" className="flex-1 px-3 py-2 rounded-xl bg-navy-low border border-white/15 text-sm" />
+                  <button type="submit" className="px-4 py-2 rounded-xl bg-cyan-electric text-obsidian font-bold text-sm">Lookup</button>
+                </div>
+                {ipResult && (
+                  <pre className="p-3 rounded-xl bg-black/30 text-xs overflow-x-auto">{JSON.stringify(ipResult, null, 2)}</pre>
+                )}
+              </form>
+            </div>
+          )}
+
+          {tab === "apimgmt" && (
+            <div className="space-y-6 max-w-5xl">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {providers.map((p) => (
+                  <div key={p.provider_id} className="glass-panel rounded-2xl p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-sm">{p.display_name}</span>
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full border ${
+                        p.configured ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : "bg-white/5 text-slate-300 border-white/15"
+                      }`}>
+                        {p.configured ? "Configured" : "Not Configured"}
+                      </span>
+                    </div>
+                    <div className="text-xs opacity-70">{p.category} • {p.env_var}</div>
+                    <div className="text-[11px] opacity-65">Status: {p.last_status} • Calls: {p.usage_count} • Errors: {p.error_count}</div>
+                    <div className="flex gap-2 pt-1">
+                      <button onClick={() => testProvider(p.provider_id)} className="px-3 py-1 rounded-lg bg-cyan-electric/20 text-cyan-electric text-xs font-medium">
+                        Test
+                      </button>
+                      <button onClick={() => toggleProvider(p.provider_id)} className="px-3 py-1 rounded-lg bg-white/10 text-xs">
+                        {p.enabled ? "Disable" : "Enable"}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {auditLogs.length > 0 && (
+                <div className="glass-panel rounded-2xl p-4 space-y-2">
+                  <h3 className="text-sm font-semibold">Recent API Audit Logs</h3>
+                  {auditLogs.slice(0, 12).map((l) => (
+                    <div key={l.id} className="text-xs border-t border-white/10 pt-2 flex justify-between gap-4">
+                      <span><strong>{l.provider_id}</strong> ({l.action}): {l.message}</span>
+                      <span className="opacity-70 shrink-0">{l.status}</span>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

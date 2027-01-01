@@ -1,5 +1,10 @@
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+const RAW_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/+$/, "");
+
+export const API_ORIGIN = RAW_URL.endsWith("/api/v1")
+  ? RAW_URL.slice(0, -"/api/v1".length)
+  : RAW_URL;
+
+export const API_BASE = `${API_ORIGIN}/api/v1`;
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -32,7 +37,8 @@ export async function apiFetch<T = any>(
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
-  const res = await fetch(`${API_BASE}${path}`, {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const res = await fetch(`${API_BASE}${normalizedPath}`, {
     ...options,
     headers,
   });
