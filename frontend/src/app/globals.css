@@ -1,0 +1,51 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #FAF8FF;
+  --surface: #F2F3FF;
+  --card: #FFFFFF;
+  --text: #151B2B;
+  --muted: #4B5563;
+  --border: rgba(21, 27, 43, 0.12);
+}
+
+.dark {
+  --bg: #080E1D;
+  --surface: #0D1322;
+  --card: rgba(21, 27, 43, 0.72);
+  --text: #DDE2F8;
+  --muted: #94A3B8;
+  --border: rgba(0, 229, 255, 0.14);
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+}
+
+.glass-panel {
+  background: var(--card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+}
+
+.neural-grid {
+  background-image:
+    linear-gradient(rgba(0, 229, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 229, 255, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-orbit-slow,
+  .animate-orbit-reverse,
+  .animate-pulse-glow {
+    animation: none !important;
+  }
+}
