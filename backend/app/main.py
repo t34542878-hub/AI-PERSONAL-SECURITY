@@ -1,5 +1,9 @@
+from pathlib import Path
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from .config import settings
 from .database import Base, engine
@@ -60,12 +64,17 @@ app.include_router(api_management.router, prefix=API_PREFIX)
 app.include_router(network_security.router, prefix=API_PREFIX)
 app.include_router(integrations.router)
 
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
-@app.get("/")
-def root():
-    return {
-        "app": settings.APP_NAME,
-        "tagline": "Your Personal AI. Your Digital World. Your Complete Control.",
-        "api_docs": "/docs",
-        "health": f"{API_PREFIX}/system/health",
-    }
+if STATIC_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=str(STATIC_DIR), html=True), name="frontend")
+else:
+
+    @app.get("/")
+    def root():
+        return {
+            "app": settings.APP_NAME,
+            "tagline": "Your Personal AI. Your Digital World. Your Complete Control.",
+            "api_docs": "/docs",
+            "health": f"{API_PREFIX}/system/health",
+        }

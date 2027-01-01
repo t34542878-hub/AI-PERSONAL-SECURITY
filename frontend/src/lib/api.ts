@@ -1,10 +1,14 @@
-const RAW_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/+$/, "");
+const RAW_URL = (process.env.NEXT_PUBLIC_API_URL || "").trim().replace(/\/+$/, "");
 
-export const API_ORIGIN = RAW_URL.endsWith("/api/v1")
-  ? RAW_URL.slice(0, -"/api/v1".length)
-  : RAW_URL;
+// Same-origin by default in unified production hosting.
+// When NEXT_PUBLIC_API_URL is set (e.g. local dev http://localhost:8000), use it.
+export const API_ORIGIN = RAW_URL
+  ? RAW_URL.endsWith("/api/v1")
+    ? RAW_URL.slice(0, -"/api/v1".length)
+    : RAW_URL
+  : "";
 
-export const API_BASE = `${API_ORIGIN}/api/v1`;
+export const API_BASE = API_ORIGIN ? `${API_ORIGIN}/api/v1` : "/api/v1";
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
